@@ -9,7 +9,10 @@ description = "Reproducible foundations for evaluating IT support agents"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "groq>=1.7.0",
     "langchain>=1,<2",
+    "langchain-groq>=1.2.1",
+    "langsmith>=0.18.2",
     "pydantic>=2,<3",
     "python-dotenv>=1,<2",
 ]
