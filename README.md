@@ -1,56 +1,36 @@
 # AgentEval Lab
 
-A reproducible foundation for evaluating LLM-powered agents in a simulated
-enterprise IT support environment.
+A reproducible evaluation and benchmarking platform for LLM-powered agents.
 
-A convincing agent demo does not establish correct answers, appropriate tool use
-or reliability. This project will compare fixed workflows, LangChain agents and
-custom LangGraph workflows using controlled tasks and explicit evaluation evidence.
+AgentEval Lab is under development. The current implementation runs a
+LangChain tool-calling agent against a synthetic enterprise IT support environment
+and records its tool use, answers and operational metrics. It also provides
+local ticket commands that work without an LLM or API key.
 
-## Current status
+The long-term goal is to compare fixed workflows, LangChain agents and custom
+LangGraph workflows using controlled tasks and explicit evaluation evidence.
+The evaluation and benchmarking framework is not implemented yet.
 
-- **Phase 1A:** complete. Four fictional tickets, three deterministic read-only
-  tools, typed configuration, packaging and offline CLI commands are preserved.
-- **Phase 1B:** implemented and validated offline. Groq model initialization,
-  bounded LangChain execution, observable tool trajectories, typed JSON results,
-  latency/token metrics, sanitized errors and optional tracing controls are added.
-- **Awaiting authorization and verification:** the first live Groq smoke test.
-  No provider request, key probe or model availability probe was made during
-  implementation. LangSmith transmission has not been tested live either.
-- **Planned:** evaluation and benchmark datasets, custom evaluators, LLM-as-a-judge,
-  RAG, persistent experiment storage, FastAPI, a dashboard, Docker and CI/CD.
-  No benchmark metrics or evaluation results are claimed.
+## Features
 
-## Installation in WSL Ubuntu
+- LangChain-based agent with model-selected tools and a grounding system prompt.
+- Three deterministic, read-only ticket tools over four fictional support records.
+- Configurable Groq integration, defaulting to `openai/gpt-oss-20b`.
+- Typed execution results with correlated tool requests, arguments and results.
+- Model-call and tool-call counts, token usage and monotonic latency measurement.
+- Explicit execution limits, request timeouts, an agent deadline and safe errors.
+- Offline commands and 115 automated tests using controlled model responses.
+- Optional LangSmith tracing configuration; external trace delivery is unverified.
 
-Use Python 3.12 and uv. Do not reuse the Windows `.venv`; Windows Application
-Control previously blocked native execution. No Windows security changes are needed.
-
-```bash
-cd /mnt/c/Projects/LLM-Eval/AgentEval-Lab
-export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/agent-eval-lab"
-uv sync --locked
-uv run --locked agent-eval-lab --help
-uv run --locked agent-eval-lab demo
-uv run --locked agent-eval-lab status IT-001
-uv run --locked agent-eval-lab details IT-002
-uv run --locked agent-eval-lab search open
-```
-
-Install uv separately if it is unavailable; follow its
-[official installation guide](https://docs.astral.sh/uv/getting-started/installation/).
-Initial dependency installation requires network access. The installed offline
-commands and tests need no API keys. `uv run --offline --locked ...` additionally
-requires uv to use only cached artifacts. Export `UV_PROJECT_ENVIRONMENT` in each
-WSL shell used for this project.
-
-The stack is Python 3.12, LangChain, Pydantic, python-dotenv, langchain-groq and
-the Groq SDK, with pytest and Ruff for development and Hatchling for builds.
-LangGraph is supplied by LangChain; there is no custom LangGraph workflow yet.
-LangSmith is declared directly because the runner imports its tracing context and
-client to explicitly control optional transmission.
+Four manual live smoke tests cover status lookup, details, open-ticket search and
+missing-ticket handling. Their [recorded results](docs/live-smoke-tests.md) provide
+limited integration evidence, not a statistically representative benchmark.
 
 ## Architecture
+
+Model initialization is separate from provider-independent agent construction.
+The runner supplies execution middleware, invokes the LangChain graph and returns
+an application-level result with observable tool events and metrics.
 
 ```mermaid
 flowchart LR
@@ -58,218 +38,195 @@ flowchart LR
     Offline --> Tools[Read-only ticket tools]
     CLI --> Guard[Explicit --live guard]
     Guard --> Config[Typed configuration]
-    Config --> Models[ChatGroq factory]
-    Models --> Runner[Bounded async runner]
-    Runner --> Agent[LangChain create_agent]
+    Config --> Runner[Bounded execution runner]
+    Runner --> Factory[ChatGroq model factory]
+    Factory --> Model[Configured chat model]
+    Runner --> Agent[LangChain agent graph]
+    Agent --> Model
     Agent --> Tools
-    Tools --> Tickets[Synthetic in-memory tickets]
-    Agent --> Model[Injected tool-capable model]
-    Runner --> Result[Typed JSON result and local trajectory]
+    Tools --> Tickets[Synthetic tickets]
+    Runner --> Result[Structured result and metrics]
 ```
 
-`config.py` loads settings, `models.py` initializes Groq, `agent.py` constructs a
-provider-independent graph, `runner.py` applies execution controls and collects
-results, `schemas.py` defines public records, and `cli.py` presents them.
-The src package layout tests the installed package rather than a root-directory
-module. See [the implementation report](docs/phase-1b-report.md) for a file guide.
+See [Agent Architecture and Implementation](docs/architecture.md) for module
+responsibilities, message flow, validation, execution controls and design trade-offs.
 
-## Configuration and credentials
+## Getting Started
 
-No settings, secrets or requests are loaded at import time. Offline commands do
-not load `.env`. On the explicitly enabled agent path, `load_settings()` reads
-only the exact local `.env`, then overlays environment variables. It never searches
-parent directories or mutates `os.environ`. Call `load_settings(None)` to skip
-files when using the Python API. The actual user `.env` was neither inspected nor
-modified during implementation.
+Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/)
+and Git. The project uses a src package layout and Hatchling for builds; uv manages
+the locked dependencies and project environment.
 
-`.env.example` contains placeholders. If you choose a local `.env`, keep it private;
-the file is excluded from Git. Shell environment variables are another option.
-
-| Variable | Default / behavior |
-| --- | --- |
-| `AGENT_EVAL_MODEL_PROVIDER` | Unset settings remain compatible with Phase 1A; live factory defaults to `groq` |
-| `AGENT_EVAL_MODEL_ID` | Live factory defaults to `openai/gpt-oss-20b` |
-| `GROQ_API_KEY` | Required only when constructing the live model |
-| `AGENT_EVAL_MAX_MODEL_CALLS` | 4; positive, at most 100 |
-| `AGENT_EVAL_MAX_TOOL_CALLS` | 4; positive, at most 100 |
-| `AGENT_EVAL_REQUEST_TIMEOUT` | 30 seconds; provider request timeout |
-| `AGENT_EVAL_EXECUTION_TIMEOUT` | 60 seconds; deadline around the graph invocation |
-| `AGENT_EVAL_MAX_OUTPUT_TOKENS` | 1,024 per model call; at most 8,192 |
-| `AGENT_EVAL_TEMPERATURE` | 0; between 0 and 2, without a determinism guarantee |
-| `AGENT_EVAL_MAX_RETRIES` | 0; nonzero values are rejected in Phase 1B |
-| `LANGSMITH_TRACING` | false; insufficient by itself to enable transmission |
-| `LANGSMITH_API_KEY` | Optional unless tracing is explicitly requested |
-| `LANGSMITH_PROJECT` | `agent-eval-lab` |
-
-Secret fields use Pydantic `SecretStr`, are omitted from settings representations
-and serialization, and configured credential values are redacted from execution
-results. Errors use fixed diagnostic messages rather than raw provider bodies.
-Raw message objects, reasoning fields and arbitrary response metadata are not
-included in public results. Do not put credentials in natural-language questions.
-
-## Groq and the free-tier constraint
-
-The initial integration is `ChatGroq` from `langchain-groq`. The requested model is
-**OpenAI GPT-OSS-20B served by Groq**, identifier `openai/gpt-oss-20b`.
-This uses `GROQ_API_KEY`; it does not require OpenAI API credits or `OPENAI_API_KEY`.
-Construction creates the client but does not invoke it or discover models.
-
-The factory supplies the configured model, timeout, temperature and output limit,
-disables retries and caching, and requests `parallel_tool_calls=false` and
-`include_reasoning=false`. GPT-OSS uses `include_reasoning`, rather than the
-`reasoning_format` parameter, to omit reasoning from the response. The application
-collects observable tool events and final answers only.
-
-Keep the Groq account on its Free plan and verify your actual account quotas before
-manual execution. Published planning limits were 10 requests/minute, 100/day,
-8,000 tokens/minute and 200,000/day. These are not permanent limits and are not
-hardcoded into the application. One agent run can consume several model requests;
-local call caps cannot guarantee account-level quota availability or billing status.
-There are no paid fallbacks, automatic model switches, account upgrades, or cost
-estimates. An execution is never labeled as having zero monetary cost.
-
-Official references: [ChatGroq integration](https://docs.langchain.com/oss/python/integrations/chat/groq),
-[Groq tool support](https://console.groq.com/docs/tool-use/overview),
-[reasoning response options](https://console.groq.com/docs/reasoning), and
-[rate limits](https://console.groq.com/docs/rate-limits).
-
-## First manual live smoke test — awaiting your approval
-
-The following instructions are prepared for manual execution after authorization.
-The implementation agent has not run them. In WSL, set the key without putting its
-value in command history or terminal output:
+The following commands use **Bash in WSL Ubuntu**. Use Linux uv and an independent
+Linux virtual environment rather than reusing a Windows-created `.venv`.
 
 ```bash
-cd /mnt/c/Projects/LLM-Eval/AgentEval-Lab
+git clone https://github.com/KartikRane/AgentEval-Lab.git
+cd AgentEval-Lab
 export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/agent-eval-lab"
 uv sync --locked
+uv run --locked agent-eval-lab demo
+```
+
+For an existing checkout, start in its repository root and export
+`UV_PROJECT_ENVIRONMENT` before running uv. Initial setup may download Python and
+packages. The offline demonstration needs no API key or `.env` file. After setup,
+`uv run --offline --locked ...` restricts uv to cached artifacts.
+
+## Configuration
+
+Settings are loaded explicitly. The live CLI reads `.env` in the current directory
+and then overlays environment variables. Parent directories are not searched and
+`os.environ` is not modified. Offline commands do not load `.env`.
+
+Use the placeholders in [.env.example](.env.example) if creating a local
+configuration file. Keep `.env` private and excluded from Git. Shell environment
+variables are also supported.
+
+| Environment variable | Default / requirement |
+| --- | --- |
+| `AGENT_EVAL_MODEL_PROVIDER` | Model factory defaults to `groq` when unset |
+| `AGENT_EVAL_MODEL_ID` | Model factory defaults to `openai/gpt-oss-20b` when unset |
+| `GROQ_API_KEY` | Required for live Groq model initialization |
+| `AGENT_EVAL_MAX_MODEL_CALLS` | 4; integer from 1 to 100 |
+| `AGENT_EVAL_MAX_TOOL_CALLS` | 4; integer from 1 to 100 |
+| `AGENT_EVAL_REQUEST_TIMEOUT` | 30 seconds; positive, at most 300 |
+| `AGENT_EVAL_EXECUTION_TIMEOUT` | 60 seconds; positive, at most 600 |
+| `AGENT_EVAL_MAX_OUTPUT_TOKENS` | 1,024 per model call; integer from 1 to 8,192 |
+| `AGENT_EVAL_TEMPERATURE` | 0; between 0 and 2, without a determinism guarantee |
+| `AGENT_EVAL_MAX_RETRIES` | 0; nonzero values are rejected |
+| `LANGSMITH_TRACING` | false; transmission also requires explicit CLI opt-in |
+| `LANGSMITH_API_KEY` | Required only when tracing is explicitly requested |
+| `LANGSMITH_PROJECT` | `agent-eval-lab` |
+
+Credentials use `SecretStr`, are excluded from settings representations and
+serialization, and are redacted from execution results. Provider errors use safe
+messages rather than raw response bodies. Do not include credentials in questions.
+See [configuration management](docs/architecture.md#configuration-management) for
+Python API behavior and the boundaries of credential redaction.
+
+## Running the Agent
+
+These commands run local tools without external model requests:
+
+```bash
+uv run --locked agent-eval-lab --help
+uv run --locked agent-eval-lab demo
+uv run --locked agent-eval-lab status IT-001
+uv run --locked agent-eval-lab details IT-002
+uv run --locked agent-eval-lab search open
+uv run --locked agent-eval-lab agent --help
+```
+
+For live execution, supply a Groq key and explicitly use `--live`. This model is
+served by Groq; an `OPENAI_API_KEY` or OpenAI API credits are not required.
+The following **Bash** setup reads a key without echoing it or putting its value in
+shell history:
+
+```bash
 export AGENT_EVAL_MODEL_PROVIDER=groq
 export AGENT_EVAL_MODEL_ID=openai/gpt-oss-20b
 export LANGSMITH_TRACING=false
 read -rsp 'Groq API key: ' GROQ_API_KEY
 printf '\n'
 export GROQ_API_KEY
+```
+
+Each command below starts a separate live execution and can consume provider quota.
+Choose either readable terminal output or JSON output:
+
+```bash
+uv run --locked agent-eval-lab agent --live "What is the status of ticket IT-001?"
 uv run --locked agent-eval-lab agent --live --json "What is the status of ticket IT-001?"
 ```
 
-Expected, **unverified** behavior: the model requests a suitable ticket lookup,
-the tool returns `open`, the final answer is grounded in that result, and the runner
-reports the correlated calls and available usage. This is a smoke test, not a
-benchmark. Account access, availability and real model behavior remain unverified.
-Omit `--json` for readable output. Do not add `--trace` to this first smoke test.
+Without `--live`, the agent command exits with code 2 before loading configuration
+or making an external model request. Exit code 0 indicates successful execution;
+1 indicates a structured execution failure or limit violation; 2 indicates CLI
+usage or configuration-loading errors.
 
-Without `--live`, the CLI exits with code 2 before loading configuration or making
-any request:
+Development targets Groq's available Free-plan quotas. Confirm the account plan,
+current limits and billing conditions before live execution. One agent run can use
+several model requests. Free access is not guaranteed permanently, and local
+execution limits do not establish billing status. There are no paid fallback
+providers, automatic model switches or cost estimates.
 
-```bash
-uv run --locked agent-eval-lab agent "What is the status of ticket IT-001?"
+## Example Output
+
+Abridged result summary from a verified live smoke test:
+
+```text
+Question: What is the status of ticket IT-001?
+Selected tool: get_ticket_status
+Verified outcome: open
+Execution latency: 383.78 ms
+Total tokens: 811
 ```
 
-Exit codes: 0 for successful execution, 1 for a structured execution failure or
-limit violation, and 2 for CLI usage or configuration-loading errors.
+This summarizes the retained verification evidence. Verbatim model response text
+and a raw CLI transcript are not available in that record. See
+[Live Agent Smoke Tests](docs/live-smoke-tests.md#observed-results) for all four
+observed scenarios and their measurements.
 
-## Execution loop, messages and tool evidence
+## Execution and Observability
 
-The system prompt asks for grounded, read-only answers and sequential tool use.
-The runner creates a `HumanMessage`, invokes the graph asynchronously, and lets
-the model choose tools; it does not route questions with keyword rules.
+LangChain manages a model -> tool -> model loop. A `HumanMessage` supplies the
+request, the model receives a `SystemMessage` with instructions, an `AIMessage`
+requests tools or answers, and each `ToolMessage` carries a correlated result.
+Middleware records tool arguments, results and execution status without collecting
+hidden reasoning.
 
-- `SystemMessage`: instructions supplied by the agent factory on model calls.
-- `HumanMessage`: the user's request.
-- `AIMessage`: a model response containing tool requests or a final answer.
-- `ToolMessage`: a tool result linked to a model request by `tool_call_id`.
+Typed results distinguish requested tools from tools actually executed. Missing
+token metadata remains `null`; standardized and provider-specific usage are never
+double-counted. Total execution latency includes setup, tools and graph processing;
+individual model-call latency includes framework overhead.
 
-LangChain manages the model -> tools -> model loop. Per-run middleware observes
-model responses and wraps actual tool execution. Each tool record includes its
-requested order, ID, name, arguments, execution order, executed flag, status,
-result and safe error fields. Results are correlated by ID, never by list position.
-Missing/duplicate IDs fail safely. Malformed tool JSON remains observable as a
-rejected request. Returned data is copied, preserving the read-only ticket state.
+Call counters enforce the configured limits. Tool execution is serialized, and an
+async deadline bounds the graph invocation. A recursion limit is a secondary guard.
+LangSmith transmission additionally requires `--live`, `--trace`,
+`LANGSMITH_TRACING=true` and a LangSmith key. Tracing is disabled by default;
+[external trace delivery remains unverified](docs/architecture.md#optional-observability).
 
-A lock serializes tool execution even if an injected model returns a batch.
-Explicit counters prevent more than the configured number of model or validated
-tool executions. A recursion limit is a secondary graph guard, not a substitute
-for those counters. Invalid inputs and unknown tools are rejected without execution.
-Limit failures preserve completed results and never become successful answers.
+## Testing and Validation
 
-The request timeout applies to provider I/O; the graph deadline cancels async
-execution. It does not forcibly kill arbitrary synchronous work. The supplied
-local tools are small, deterministic and read-only. Adding slow or external tools
-would require revisiting cancellation behavior. Use the runner for bounded
-execution; directly invoking a separately constructed graph bypasses runner limits.
-
-## Structured results and metrics
-
-`ExecutionResult` is an application-level Pydantic record. No additional model call
-or native structured-output mode is required.
-
-| Fields | Meaning |
-| --- | --- |
-| `run_id`, `question`, `provider`, `requested_model` | Run identity and requested configuration |
-| `status`, `final_answer` | `success`, `failed`, or `limit_exceeded`; answer only on success |
-| `error_category`, `error_detail`, `warnings` | Safe failure information and optional tracing diagnostics |
-| `tool_calls` | Requested/executed/rejected tool trajectory and correlated results |
-| `model_calls` | Invocation order, returned model name, finish reason, latency and available usage |
-| `model_call_count` | Initiated LangChain model invocations, including failed attempts |
-| `tool_call_count`, `requested_tool_call_count` | Validated executions versus all observed requests |
-| `latency_seconds` | Monotonic elapsed time for the runner, including setup and optional trace flushing |
-| `input_tokens`, `output_tokens`, `total_tokens` | Complete aggregate usage, or null when unavailable |
-
-Model-call latency measures the wrapped invocation, including framework overhead;
-it is not pure provider computation time. Total agent latency also includes tools,
-graph processing and setup. Input tokens include prompts and previous tool results;
-output tokens are reported model generation usage. Provider-reported output tokens
-may include internal reasoning tokens even though reasoning content is not collected.
-
-Usage is read once per model response: standardized `usage_metadata` takes priority
-over provider `token_usage`. The sources are never added together. Each aggregate
-field is null if any initiated model call lacks that field, including failed calls.
-Per-call records preserve known partial usage. Missing usage is never fabricated as
-zero, and total tokens are not inferred when the provider omits them.
-
-Errors distinguish missing/rejected credentials, unsupported provider, unavailable
-model, explicit quota exhaustion, rate limits, connection failure, timeouts, invalid
-responses, tool failures and call caps. A provider limit without an explicit quota
-code remains a rate-limit error; the application does not guess the account state.
-
-## Optional LangSmith tracing
-
-The default and first smoke test transmit no traces. The runner explicitly disables
-ambient tracing settings unless all of `--live`, `--trace`,
-`LANGSMITH_TRACING=true`, and `LANGSMITH_API_KEY` are supplied.
-
-After a separate decision to enable tracing in a later milestone, configure those
-settings and add `--trace` to an explicitly authorized live command. No account or
-paid service was created or enabled. Verify LangSmith quotas and billing first.
-The client hides inputs, outputs, metadata and runtime information; configured
-credentials are also redacted from buffered trace payloads. This deliberately
-provides a minimal structural trace; the detailed trajectory remains in local
-execution results. A failed trace flush produces a warning. Real delivery and
-provider-specific trace behavior are unverified.
-
-## Validation
-
-Run in the WSL environment shown above:
+Run from the repository root in the configured WSL environment:
 
 ```bash
-uv sync --locked
-uv run --locked pytest -v
-uv run --locked ruff check .
-uv run --locked ruff format --check .
-uv run --locked agent-eval-lab --help
-uv run --locked agent-eval-lab demo
-uv run --locked agent-eval-lab agent --help
+uv run --offline --locked pytest -v
+uv run --offline --locked ruff check .
+uv run --offline --locked ruff format --check .
 ```
 
-The regression baseline was **49 passing tests**. The expanded suite covers the
-real agent loop using scripted chat models, all original tool behavior, limits,
-partial failures, metrics, secret redaction, optional tracing wiring and CLI output.
-A test-wide fixture blocks socket connections and DNS resolution; no real API key
-is used. Mocked tracing tests do not send external traces. Dependency-injected
-models are trusted Python objects, not a network sandbox outside the test suite;
-callers must disable their own retries/caching for comparable accounting.
+The recorded offline suite has **115 passing tests**, with Ruff linting and
+formatting passing. Scripted models exercise the real LangChain graph and ticket
+tools. A test-wide fixture blocks network connections and DNS resolution.
 
-See the [Phase 1B report](docs/phase-1b-report.md) for actual final command results
-and the [roadmap](docs/roadmap.md) for future scope. Passing offline tests verifies
-application behavior against controlled responses, not Groq model quality or a
-completed evaluation engine.
+Validation evidence has three distinct scopes:
+
+- **Automated software tests:** validate deterministic tools, configuration,
+  execution controls, accounting, error handling and CLI behavior offline.
+- **Manual live smoke tests:** four passing Groq scenarios; 8 model calls, 4 tool
+  calls, 3,497 tokens and approximately 442 ms mean execution latency. See the
+  [smoke-test record](docs/live-smoke-tests.md).
+- **Systematic evaluation and benchmarking:** planned; no dataset-driven scoring,
+  repeated-run reliability study or comparative benchmark is implemented.
+
+## Limitations
+
+- The environment contains four synthetic tickets and three read-only tools.
+- Live verification covers four requests; it does not establish general model
+  accuracy, repeated-run reliability or production readiness.
+- Model behavior, availability, token metadata and quotas depend on the provider.
+- LangSmith trace delivery has not been verified.
+- Async cancellation does not forcibly terminate arbitrary synchronous work.
+- Injected models are trusted Python objects; direct graph invocation bypasses
+  runner controls. Credential redaction does not discover arbitrary secrets.
+- Evaluation, benchmarking, RAG, persistent storage, APIs and deployment tooling
+  remain planned.
+
+## Roadmap
+
+Planned work includes controlled task datasets, fixed-workflow baselines,
+evaluators, repeated-run benchmarks, retrieval and custom graph comparisons,
+experiment storage, a results API and dashboard, and reproducible delivery tooling.
+See the [public roadmap](docs/roadmap.md) for capability status and dependencies.

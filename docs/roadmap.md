@@ -1,27 +1,57 @@
-# AgentEval Lab roadmap
+# Roadmap
 
-Phase 1A is complete and validated in WSL. Phase 1B is implemented and validated
-offline; its first real Groq execution awaits explicit authorization. Later phases
-are planned and have not been implemented.
+AgentEval Lab aims to compare agent implementations using controlled tasks,
+observable execution evidence and reproducible experiments. The capabilities below
+separate implemented software from planned evaluation and platform work. No dates
+or completion percentages are implied.
 
-| Phase | Scope | Status / learning evidence |
-| --- | --- | --- |
-| 1A: Foundations | Python 3.12 and uv, synthetic ticket tools, configuration, agent factory, offline CLI | Complete; original 49-test regression baseline passed in WSL |
-| 1B: Agent execution | Groq ChatGroq with GPT-OSS-20B, guarded live CLI, injected offline execution, trajectories, typed results, metrics, limits, sanitized errors and optional tracing controls | Offline implementation validated; live provider behavior and LangSmith delivery unverified |
-| 2: Baselines and observability | Task cases, fixed-workflow baseline, inspect authorized LangSmith traces and agent trajectories | Planned; distinguish application tests from evaluation and establish comparison methodology |
-| 3: Evaluation and benchmarks | Versioned synthetic datasets, task/tool/policy evaluators, repeated runs and calibrated LLM-as-a-judge where justified | Planned; compare correctness and reliability without fabricated metrics |
-| 4: Retrieval and graph comparisons | Synthetic knowledge base, RAG, fixed-workflow/LangChain/custom-LangGraph comparisons | Planned; measure retrieval quality, faithfulness and trajectory tradeoffs |
-| 5: Experiment platform | Persistent experiment configurations/results, FastAPI and comparison dashboard | Planned; design storage/API boundaries and honest operational reporting |
-| 6: Delivery and reliability | Docker, CI/CD, deployment configuration and operational checks | Planned; reproduce checks, manage secrets and releases, document limitations |
+## Implemented
 
-## Phase 1B live-verification gate
+| Capability | Current scope and evidence |
+| --- | --- |
+| Agent foundations | Python 3.12 package, uv lockfile, typed configuration, four synthetic tickets and three deterministic read-only tools |
+| LangChain agent execution | Injected chat models, Groq ChatGroq integration, explicit live CLI and offline ticket commands |
+| Execution records and safeguards | Typed results, tool-call correlation, request/execution limits, safe errors, token usage and latency metrics |
+| Offline validation | 115 automated tests; Ruff linting and formatting passing |
+| Live integration smoke tests | Four manually checked Groq/GPT-OSS-20B requests; limited functional evidence, not a benchmark |
+| Optional tracing configuration | Explicit LangSmith opt-in and payload controls; real trace delivery remains unverified |
 
-- Confirm the Groq account is on the Free plan and verify current account quotas.
-- Configure GROQ_API_KEY locally without exposing it in output or Git.
-- Obtain explicit authorization before the first live call.
-- Run the exact manual smoke test in README, with LangSmith tracing disabled.
-- Inspect the answer, actual tool request/result correlation and available usage.
-- Record failures honestly; a successful smoke test is not a benchmark.
-- Consider optional LangSmith transmission only after a separate quota/privacy decision.
+Details are in the [architecture](architecture.md) and
+[live smoke-test record](live-smoke-tests.md). Evaluation or benchmarking development
+is not currently in progress.
 
-Do not begin Phase 2 as part of the Phase 1B implementation.
+## Planned
+
+The ordering reflects technical dependencies rather than delivery dates.
+
+### Task Cases, Workflow Baselines and Observability
+
+Define controlled tasks and a deterministic fixed-workflow baseline. Inspect
+explicitly authorized LangSmith traces and agent trajectories, including tool
+calls, latency and available usage metadata. External trace delivery still needs
+verification, with quotas and privacy requirements reviewed before transmission.
+
+### Evaluation Datasets, Metrics and Benchmark Execution
+
+Build versioned synthetic datasets and task, tool and policy evaluators. Introduce
+repeated executions and calibrated LLM-as-a-judge scoring where justified. Document
+measurement limits and evaluator quality before interpreting comparisons as
+correctness or reliability evidence. Use the task cases and baseline as inputs.
+
+### Retrieval and Agent Architecture Comparisons
+
+Add a synthetic knowledge base and retrieval-augmented generation. Compare a fixed
+workflow, a LangChain agent and a custom LangGraph workflow using the evaluation
+infrastructure. Measure retrieval quality, faithfulness and trajectory trade-offs.
+
+### Experiment Tracking and Results Visualization
+
+Persist experiment configurations and results. Add a FastAPI interface and a small
+dashboard for comparisons and regressions. Use stable result/evaluation schemas
+and report available token, latency and cost information without invented values.
+
+### Reproducible Delivery and Operational Reliability
+
+Add Docker, CI/CD, deployment configuration and operational checks. Reproduce
+validation in CI and document secrets, releases, deployment behavior and remaining
+limitations once the underlying application interfaces are established.
