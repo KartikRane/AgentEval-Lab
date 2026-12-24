@@ -5,8 +5,8 @@
 AgentEval Lab currently provides a bounded, observable LangChain agent over a
 synthetic IT support environment. Its architecture separates provider setup,
 agent construction, ticket tools, execution controls and public result schemas.
-An evaluation and benchmarking framework is a longer-term objective rather than
-an implemented component. Four manually checked live scenarios are documented in
+The deterministic evaluation package scores execution records against a versioned
+golden dataset; live evaluation performance remains unverified. Four manually checked live scenarios are documented in
 [Live Agent Smoke Tests](live-smoke-tests.md).
 
 ## System Architecture
@@ -20,6 +20,7 @@ an implemented component. Four manually checked live scenarios are documented in
 | `schemas.py` | Execution, model-call and tool-call records |
 | `runner.py` | Async graph invocation, per-run middleware, safeguards, correlation and metrics |
 | `cli.py` | Offline commands, live-execution guard, readable/JSON output and exit codes |
+| `evaluation/` | Reference datasets, shared matching, deterministic metrics, sequential orchestration, aggregation and reporting |
 
 The model factory does not import ticket tools. The agent factory accepts an
 externally configured chat model. The runner composes both and injects middleware;
@@ -51,8 +52,12 @@ AgentEval-Lab/
 |-- .python-version
 |-- .env.example
 |-- .gitignore
+|-- datasets/
+|   |-- README.md
+|   `-- ticket_agent_v1.jsonl
 |-- docs/
 |   |-- architecture.md
+|   |-- evaluation-methodology.md
 |   |-- live-smoke-tests.md
 |   `-- roadmap.md
 |-- src/agent_eval_lab/
@@ -62,9 +67,11 @@ AgentEval-Lab/
 |   |-- models.py
 |   |-- agent.py
 |   |-- schemas.py
+|   |-- evaluation/
 |   |-- runner.py
 |   `-- cli.py
 `-- tests/
+    |-- evaluation/
     |-- conftest.py
     |-- test_tools.py
     |-- test_config.py
@@ -344,7 +351,7 @@ verified.** Check service quotas, billing and privacy requirements before opting
 
 ## Testing Strategy
 
-The recorded suite contains 115 passing cases covering tool lookup, missing IDs,
+The offline suite covers tool lookup, missing IDs,
 details, status filters, invalid inputs, deterministic behavior, result isolation,
 configuration precedence and validation, model construction and propagation,
 agent registration, the actual model/tool loop, ID correlation, usage aggregation,
@@ -355,8 +362,26 @@ blocks socket connections and DNS resolution. No real API key is required.
 The model double drives the real graph and tools instead of faking an evaluation
 score. Software tests establish controlled application behavior; the four
 [manual smoke tests](live-smoke-tests.md) establish limited live integration evidence.
-Neither is a systematic benchmark. Commands are listed in
+Neither is a systematic benchmark. Evaluator tests additionally cover reference
+validation, adversarial answers, one-to-one matching, task outcomes, denominators,
+coverage, partial runs, safe JSON persistence and live-selection guards.
+Commands are listed in
 [Testing and Validation](../README.md#testing-and-validation).
+
+## Deterministic Evaluation
+
+The evaluation runner accepts only a question-to-ExecutionResult callable and keeps
+references outside agent execution. It validates the full JSONL dataset before
+selection, evaluates sequentially with one shared reference alternative per case,
+and preserves per-metric uncertainty and errors. Primary task success uses attempted
+cases as its denominator; efficiency and missing-data counts remain separate.
+Live evaluation requires explicit bounded selection and disables tracing. It adds
+no retries or provider-specific metric logic.
+
+See [Deterministic Agent Evaluation](evaluation-methodology.md) for all metrics,
+matching policy, answer-rule limitations, aggregation formulas and reproducibility.
+The [dataset guide](../datasets/README.md) describes the 30 manually authored cases.
+The earlier four smoke tests remain separate evidence, not evaluation-run results.
 
 ## Design Decisions and Trade-offs
 
@@ -384,6 +409,8 @@ hard-stop arbitrary synchronous tools, and trusted injected models can perform
 operations outside runner controls. Redaction covers configured credentials rather
 than all possible secrets. LangSmith delivery is unverified.
 
-Evaluation datasets, scoring, repeated-run benchmarks, RAG, persistent experiment
-storage, a results API/dashboard and delivery infrastructure remain planned in the
+Golden references and deterministic scoring are implemented, but no live dataset
+evaluation or benchmark has been completed. Fixed-workflow baselines, repeated-run
+benchmarks, RAG, persistent experiment storage, a results API/dashboard and delivery
+infrastructure remain planned in the
 [roadmap](roadmap.md).

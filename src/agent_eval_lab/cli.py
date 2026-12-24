@@ -39,7 +39,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     agent.add_argument(
         "--trace", action="store_true", help="Opt into external LangSmith tracing"
     )
+    from agent_eval_lab.evaluation.cli import add_commands, handle_command
+
+    add_commands(commands)
     args = parser.parse_args(argv)
+    if args.command in {"dataset", "evaluate"}:
+        return handle_command(args, parser)
     if args.command == "agent":
         if not args.live:
             parser.error(

@@ -12,13 +12,15 @@ or completion percentages are implied.
 | Agent foundations | Python 3.12 package, uv lockfile, typed configuration, four synthetic tickets and three deterministic read-only tools |
 | LangChain agent execution | Injected chat models, Groq ChatGroq integration, explicit live CLI and offline ticket commands |
 | Execution records and safeguards | Typed results, tool-call correlation, request/execution limits, safe errors, token usage and latency metrics |
-| Offline validation | 115 automated tests; Ruff linting and formatting passing |
+| Offline validation | Network-blocked agent and evaluation tests; Ruff linting and formatting checks |
+| Golden dataset and deterministic evaluation | 30 validated JSONL cases, independent reference facts, tool/argument/execution/answer/trajectory checks and strict task decisions |
+| Evaluation orchestration and reporting | Sequential injected execution, explicit metric denominators/coverage, efficiency summaries, safe JSON persistence and bounded live CLI guards; live dataset performance unverified |
 | Live integration smoke tests | Four manually checked Groq/GPT-OSS-20B requests; limited functional evidence, not a benchmark |
 | Optional tracing configuration | Explicit LangSmith opt-in and payload controls; real trace delivery remains unverified |
 
 Details are in the [architecture](architecture.md) and
-[live smoke-test record](live-smoke-tests.md). Evaluation or benchmarking development
-is not currently in progress.
+[live smoke-test record](live-smoke-tests.md). The [evaluation methodology](evaluation-methodology.md)
+describes implemented scoring; no live golden-dataset benchmark has been completed.
 
 ## Planned
 
@@ -26,17 +28,18 @@ The ordering reflects technical dependencies rather than delivery dates.
 
 ### Task Cases, Workflow Baselines and Observability
 
-Define controlled tasks and a deterministic fixed-workflow baseline. Inspect
+Expand controlled task coverage and add a deterministic fixed-workflow baseline. Inspect
 explicitly authorized LangSmith traces and agent trajectories, including tool
 calls, latency and available usage metadata. External trace delivery still needs
 verification, with quotas and privacy requirements reviewed before transmission.
 
-### Evaluation Datasets, Metrics and Benchmark Execution
+### Repeated Benchmarks and Evaluator Calibration
 
-Build versioned synthetic datasets and task, tool and policy evaluators. Introduce
+Extend the implemented reference dataset and deterministic evaluators with
 repeated executions and calibrated LLM-as-a-judge scoring where justified. Document
 measurement limits and evaluator quality before interpreting comparisons as
-correctness or reliability evidence. Use the task cases and baseline as inputs.
+correctness or reliability evidence. Use the task cases and fixed-workflow
+baseline as inputs.
 
 ### Retrieval and Agent Architecture Comparisons
 

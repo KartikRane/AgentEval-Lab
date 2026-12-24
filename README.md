@@ -9,7 +9,9 @@ local ticket commands that work without an LLM or API key.
 
 The long-term goal is to compare fixed workflows, LangChain agents and custom
 LangGraph workflows using controlled tasks and explicit evaluation evidence.
-The evaluation and benchmarking framework is not implemented yet.
+A deterministic reference-based evaluation framework is implemented. Its golden
+dataset has not been executed against a live model; repeated-run and comparative
+benchmark studies remain planned.
 
 ## Features
 
@@ -19,7 +21,9 @@ The evaluation and benchmarking framework is not implemented yet.
 - Typed execution results with correlated tool requests, arguments and results.
 - Model-call and tool-call counts, token usage and monotonic latency measurement.
 - Explicit execution limits, request timeouts, an agent deadline and safe errors.
-- Offline commands and 115 automated tests using controlled model responses.
+- Offline commands and network-blocked automated tests using controlled responses.
+- A validated 30-case golden dataset and deterministic evaluation with explicit
+  metric denominators, coverage and structured JSON results.
 - Optional LangSmith tracing configuration; external trace delivery is unverified.
 
 Four manual live smoke tests cover status lookup, details, open-ticket search and
@@ -187,6 +191,52 @@ LangSmith transmission additionally requires `--live`, `--trace`,
 `LANGSMITH_TRACING=true` and a LangSmith key. Tracing is disabled by default;
 [external trace delivery remains unverified](docs/architecture.md#optional-observability).
 
+## Evaluating Agents
+
+The evaluation package scores existing execution records against independent
+references for tool selection, strict arguments, execution, factual answers,
+trajectories and end-to-end task success. It also reports efficiency measurements
+without mixing them into correctness. The [golden dataset](datasets/README.md)
+contains 30 synthetic cases across eight categories.
+
+Inspect references and plan runs offline, without credentials or model requests:
+
+```bash
+uv run --locked agent-eval-lab dataset validate
+uv run --locked agent-eval-lab dataset summary
+uv run --locked agent-eval-lab dataset show status_001
+uv run --locked agent-eval-lab evaluate --dry-run
+uv run --locked agent-eval-lab evaluate --dry-run --limit 3
+```
+
+For later explicit manual execution, choose a bounded live selection. These
+examples are not recorded benchmark results and were not executed during
+implementation:
+
+```bash
+uv run --locked agent-eval-lab evaluate --live --limit 3
+uv run --locked agent-eval-lab evaluate --live --case-id status_001 --json
+uv run --locked agent-eval-lab evaluate --live --category ticket_status --limit 3
+uv run --locked agent-eval-lab evaluate --live --limit 3 --output results/run.json
+```
+
+Each selected case can make several model calls within the existing execution
+limits. `--live` alone is rejected. Entire-dataset execution requires a separate
+`--live --all` opt-in; it cannot be combined with filters. Evaluation disables
+external tracing. JSON mode emits a machine-readable result; output files are
+never silently overwritten. Local `results/` files are ignored by Git.
+
+Metric pass rates use passes divided by passes plus failures, with denominators
+and coverage shown. Primary task success is passed tasks divided by attempted
+cases. Missing or inconclusive evidence cannot produce a passed task; missing
+measurements remain null. See [evaluation methodology](docs/evaluation-methodology.md)
+for matching, outcome precedence, formulas, safeguards and known answer-rule risks.
+
+Evaluation exit codes are 0 for successful inspection/planning or all-passing
+results, 2 for invalid input/configuration-loading/output errors, 3 for failed or
+inconclusive tasks, and 4 for execution/evaluation errors or a systemic partial run.
+No live golden-dataset performance has been verified.
+
 ## Testing and Validation
 
 Run from the repository root in the configured WSL environment:
@@ -197,19 +247,23 @@ uv run --offline --locked ruff check .
 uv run --offline --locked ruff format --check .
 ```
 
-The recorded offline suite has **115 passing tests**, with Ruff linting and
-formatting passing. Scripted models exercise the real LangChain graph and ticket
-tools. A test-wide fixture blocks network connections and DNS resolution.
+The offline suite covers the agent and deterministic evaluation pipeline, with
+Ruff linting and formatting checks. Scripted models exercise the real LangChain
+graph and ticket tools. Controlled execution records cover passing, failing,
+inconclusive and partial evaluation runs. A test-wide fixture blocks network
+connections and DNS resolution.
 
 Validation evidence has three distinct scopes:
 
 - **Automated software tests:** validate deterministic tools, configuration,
-  execution controls, accounting, error handling and CLI behavior offline.
+  execution controls, accounting, evaluator semantics, aggregation, error handling
+  and CLI behavior offline.
 - **Manual live smoke tests:** four passing Groq scenarios; 8 model calls, 4 tool
   calls, 3,497 tokens and approximately 442 ms mean execution latency. See the
   [smoke-test record](docs/live-smoke-tests.md).
-- **Systematic evaluation and benchmarking:** planned; no dataset-driven scoring,
-  repeated-run reliability study or comparative benchmark is implemented.
+- **Reference-based evaluation:** implemented and validated with offline fixtures;
+  no live golden-dataset run, repeated-run reliability study or comparative
+  benchmark has been completed.
 
 ## Limitations
 
@@ -221,12 +275,15 @@ Validation evidence has three distinct scopes:
 - Async cancellation does not forcibly terminate arbitrary synchronous work.
 - Injected models are trusted Python objects; direct graph invocation bypasses
   runner controls. Credential redaction does not discover arbitrary secrets.
-- Evaluation, benchmarking, RAG, persistent storage, APIs and deployment tooling
-  remain planned.
+- Deterministic answer rules are conservative and domain-specific; valid
+  paraphrases can be rejected or marked inconclusive. The synthetic dataset does
+  not establish broad generalization.
+- Repeated/comparative benchmarks, RAG, persistent storage, APIs and deployment
+  tooling remain planned.
 
 ## Roadmap
 
-Planned work includes controlled task datasets, fixed-workflow baselines,
-evaluators, repeated-run benchmarks, retrieval and custom graph comparisons,
+Planned work includes expanded task coverage, fixed-workflow baselines,
+calibrated evaluators, repeated-run benchmarks, retrieval and custom graph comparisons,
 experiment storage, a results API and dashboard, and reproducible delivery tooling.
 See the [public roadmap](docs/roadmap.md) for capability status and dependencies.
